@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BengkelLocator - Pemetaan Bengkel Motor Medan</title>
+    
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-hover: #1d4ed8;
+            --accent-color: #F4AE52;
+            --bg-body: #f1f5f9;
+            --bg-white: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-body); color: var(--text-main); padding-top: 72px; }
+
+        /* ── NAVBAR ── */
+        .navbar { background-color: rgba(255, 255, 255, 0.97); backdrop-filter: blur(12px); box-shadow: 0 1px 0 var(--border); padding: 10px 0; border-top: 3px solid var(--accent-color); }
+        .navbar-brand { font-weight: 700; font-size: 1.15rem; color: var(--text-main) !important; letter-spacing: -0.5px; }
+        .navbar-brand span { color: var(--accent-color); }
+        .nav-link { font-weight: 500; color: var(--text-muted) !important; font-size: 0.9rem; padding: 6px 12px !important; border-radius: 7px; transition: all 0.18s; }
+        .nav-link:hover { color: var(--text-main) !important; background-color: var(--bg-body); }
+        .btn-admin { background-color: #eff6ff; color: var(--primary-color); border-radius: 8px; font-weight: 600; font-size: 0.88rem; padding: 8px 16px; text-decoration: none; transition: all 0.18s; border: 1px solid #bfdbfe; }
+        .btn-admin:hover { background-color: #dbeafe; transform: translateY(-1px); }
+
+        /* ── HERO ── */
+        .hero-section { position: relative; padding: 110px 0 90px; background-image: url('https://images.unsplash.com/photo-1558981806-ec527fa84c39?q=80&w=1920&auto=format&fit=crop'); background-size: cover; background-position: center; background-attachment: fixed; border-bottom: 1px solid var(--border); overflow: hidden; }
+        .hero-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.80) 100%); z-index: 1; }
+        #mouse-gradient { position: absolute; pointer-events: none; border-radius: 50%; background-image: radial-gradient(circle, rgba(244,174,82,0.15), rgba(244,174,82,0.05), transparent 70%); transform: translate(-50%, -50%); width: 500px; height: 500px; filter: blur(40px); opacity: 0; transition: opacity 0.3s ease-out; z-index: 2; }
+        .ripple-effect { position: absolute; width: 4px; height: 4px; background: rgba(244,174,82,0.6); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; animation: pulse-glow 1s ease-out forwards; z-index: 3; }
+        @keyframes pulse-glow { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(40); } }
+        @keyframes word-appear { 0% { opacity: 0; transform: translateY(22px) scale(0.92); filter: blur(6px); } 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+        .word-animate { display: inline-block; opacity: 0; margin: 0 0.12em; transition: color 0.25s ease, text-shadow 0.25s ease, transform 0.25s ease; }
+        .word-animate:hover { color: var(--accent-color); transform: translateY(-3px); text-shadow: 0 4px 16px rgba(244,174,82,0.4); cursor: default; }
+
+        .hero-title { font-weight: 800; font-size: clamp(2rem, 4.5vw, 3.5rem); color: #ffffff !important; letter-spacing: -1px; line-height: 1.25; z-index: 10; position: relative; }
+        .hero-subtitle { color: #cbd5e1 !important; font-size: 1.05rem; line-height: 1.65; z-index: 10; position: relative; }
+        .hero-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(244,174,82,0.12); border: 1px solid rgba(244,174,82,0.3); color: var(--accent-color); font-size: 0.72rem; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; padding: 5px 12px; border-radius: 100px; margin-bottom: 22px; position: relative; z-index: 10; }
+        .hero-badge-dot { width: 5px; height: 5px; background: var(--accent-color); border-radius: 50%; animation: blink 2s infinite; }
+        @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.2; } }
+
+        /* ── DASHBOARD & PETA ── */
+        #peta { background-color: var(--bg-body); }
+        .nav-panel { background: var(--bg-white); border-radius: 16px; padding: 24px; border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0,0,0,0.04); height: 100%; display: flex; flex-direction: column; }
+        .nav-panel-title { font-weight: 800; font-size: 1.15rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px solid var(--bg-body); padding-bottom: 14px; }
+        .control-group { background: var(--bg-body); padding: 16px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border); flex-shrink: 0; }
+        .control-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; color: var(--accent-color); margin-bottom: 12px; display: block; text-transform: uppercase; }
+        .input-lokasi { font-family: monospace; font-size: 0.85rem; text-align: center; background: #fff !important; margin-top: 8px; }
+        .btn-panel { padding: 10px; font-weight: 600; border-radius: 8px; transition: all 0.2s; font-size: 0.9rem; }
+        
+        .map-container { background: var(--bg-white); border-radius: 16px; padding: 12px; box-shadow: 0 2px 20px rgba(0,0,0,0.06), 0 0 0 1px var(--border); height: 100%; }
+        #map { width: 100%; height: 85vh; min-height: 550px; border-radius: 10px; z-index: 1; }
+
+        /* ── STYLE HASIL PENCARIAN DI SIDEBAR ── */
+        #blok-hasil { display: none; flex-direction: column; flex-grow: 1; overflow: hidden; }
+        #hasil-list { flex-grow: 1; overflow-y: auto; padding-right: 5px; margin-top: 5px; }
+        #hasil-list::-webkit-scrollbar { width: 6px; }
+        #hasil-list::-webkit-scrollbar-track { background: var(--bg-body); border-radius: 4px; }
+        #hasil-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        .bengkel-card {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+            padding: 12px; margin-bottom: 10px; transition: all 0.2s; cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .bengkel-card:hover { border-color: var(--primary-color); background: #ffffff; box-shadow: 0 4px 12px rgba(37,99,235,0.08); transform: translateY(-2px); }
+        
+        /* State saat kartu diklik/aktif */
+        .bengkel-card.active {
+            border-color: var(--primary-color);
+            background: #eff6ff;
+            box-shadow: 0 4px 12px rgba(37,99,235,0.15);
+        }
+
+        .bengkel-card h6 { margin: 0 0 6px; font-weight: 700; font-size: 0.9rem; color: #0f172a; line-height: 1.3;}
+        .bengkel-card p { margin: 0 0 8px; font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; }
+        .bengkel-card .distance-badge { font-size: 0.75rem; font-weight: 600; color: #b45309; background: #fef3c7; padding: 4px 8px; border-radius: 6px; display: inline-block; border: 1px solid #fde68a;}
+
+        /* ── POPUP KUSTOM ── */
+        .leaflet-popup-content-wrapper { border-radius: 14px !important; box-shadow: 0 8px 30px rgba(0,0,0,0.12) !important; border: 1px solid var(--border) !important; overflow: hidden; padding: 0 !important; }
+        .leaflet-popup-content { margin: 0 !important; }
+        .popup-inner h3 { font-size: 15px; font-weight: 700; margin: 0 0 5px; color: #0f172a; }
+        .popup-inner p { margin: 3px 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.4; }
+        .popup-body { padding: 14px 16px; }
+        .badge-rating { background-color: #fef3c7; color: #b45309; padding: 3px 9px; border-radius: 100px; font-weight: 700; font-size: 11.5px; display: inline-block; margin-bottom: 8px; border: 1px solid #fde68a; }
+        .btn-rute { display: block; width: 100%; background-color: var(--primary-color); color: white; border: none; padding: 8px 0; border-radius: 8px; font-weight: 600; font-size: 12.5px; margin-top: 10px; cursor: pointer; transition: all 0.18s; }
+        .btn-rute:hover { background-color: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 3px 10px rgba(37,99,235,0.2); }
+        .popup-img { width: 100%; height: 130px; object-fit: cover; display: block; border-bottom: 1px solid var(--border); }
+
+        /* ── PROFIL ── */
+        #profil { background-color: var(--bg-white); border-top: 1px solid var(--border); }
+        .profile-card { background: var(--bg-white); border-radius: 20px; padding: 44px 32px; border: 1px solid var(--border); max-width: 460px; margin: 0 auto; box-shadow: 0 4px 24px rgba(0,0,0,0.05); }
+        .profile-img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; margin-bottom: 18px; border: 3px solid white; box-shadow: 0 0 0 3px var(--accent-color), 0 4px 14px rgba(0,0,0,0.1); }
+        .profile-name { font-weight: 700; font-size: 1.2rem; color: #0f172a; margin-bottom: 4px; }
+        .profile-meta { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 16px; line-height: 1.5; }
+        .profile-desc { color: var(--text-muted); font-size: 0.875rem; line-height: 1.65; }
+        
+        footer { background-color: var(--bg-white); border-top: 1px solid var(--border); padding: 24px 0; color: var(--text-muted); font-size: 13.5px; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">Bengkel<span>Locator</span></a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-center gap-3">
+                    <li class="nav-item"><a class="nav-link" href="#beranda">Beranda</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#peta">Peta GIS</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#profil">Profil Pengembang</a></li>
+                    <li class="nav-item">
+                        <button class="btn-admin" onclick="aksesAdmin()">⚙️ Panel Admin</button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <section id="beranda" class="hero-section text-center">
+        <div class="hero-overlay"></div>
+        <div id="mouse-gradient"></div>
+        
+        <svg class="absolute inset-0 pointer-events-none" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; opacity: 0.15;" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <pattern id="gridPattern" width="60" height="60" patternUnits="userSpaceOnUse">
+                    <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#F4AE52" stroke-width="0.5"/>
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#gridPattern)" />
+        </svg>
+
+        <div class="container relative">
+            <div class="row justify-content-center">
+                <div class="col-lg-8">
+                    <div class="hero-badge word-animate" data-delay="0">
+                        <span class="hero-badge-dot"></span> Web GIS Dashboard
+                    </div>
+                    <h1 class="hero-title mb-3">
+                        <span class="word-animate" data-delay="100">Sistem</span>
+                        <span class="word-animate" data-delay="250">Informasi</span>
+                        <span class="word-animate" data-delay="400">Geografis</span><br>
+                        <span class="word-animate" data-delay="650" style="color: var(--accent-color);">Pemetaan</span>
+                        <span class="word-animate" data-delay="800" style="color: var(--accent-color);">Bengkel</span>
+                        <span class="word-animate" data-delay="950" style="color: var(--accent-color);">Motor</span>
+                    </h1>
+                    <p class="hero-subtitle mb-4">
+                        <span class="word-animate" data-delay="1200">Membantu masyarakat Kota Medan menemukan layanan perbaikan</span>
+                        <span class="word-animate" data-delay="1300">sepeda motor terdekat, lengkap dengan informasi akurat.</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="peta" class="py-5">
+        <div class="container-fluid px-4 px-lg-5">
+            <div class="row g-4">
+                
+                <div class="col-lg-3 col-md-4 d-flex flex-column" style="height: 85vh; min-height: 550px;">
+                    <div class="nav-panel">
+                        <div class="nav-panel-title flex-shrink-0">🗺️ Panel Navigasi</div>
+
+                        <div class="control-group">
+                            <label class="control-label">LOKASI SAYA</label>
+                            <button class="btn btn-primary btn-panel w-100" onclick="dapatkanLokasi()">📍 Dapatkan Lokasi Saya</button>
+                            <input type="text" id="lokasi-teks" class="form-control input-lokasi" placeholder="Lokasi belum terdeteksi" readonly>
+                        </div>
+
+                        <div class="control-group mb-3">
+                            <label class="control-label">CARI RADIUS (METER)</label>
+                            <div class="d-flex gap-2">
+                                <input type="number" id="input-radius" class="form-control text-center fw-bold" value="3000" min="500" step="500">
+                                <button class="btn btn-dark btn-panel px-4" onclick="cariBengkelTerdekat()">Cari</button>
+                            </div>
+                        </div>
+
+                        <div id="blok-tips" class="p-3 rounded-3 mb-2 flex-shrink-0" style="background: rgba(244,174,82,0.1); border: 1px solid rgba(244,174,82,0.2);">
+                            <p class="mb-0" style="font-size: 0.8rem; color: #475569; line-height: 1.5; text-align: center;">
+                                💡 <strong>Tips:</strong> Pastikan Anda telah mengizinkan akses GPS. Ubah angka radius di atas untuk mempersempit pencarian.
+                            </p>
+                        </div>
+
+                        <div id="blok-hasil">
+                            <div id="hasil-summary" class="alert alert-success py-2 px-3 mb-2 flex-shrink-0" style="font-size: 0.85rem; font-weight: 600; text-align: center; border-radius: 8px;"></div>
+                            <div class="mb-2 flex-shrink-0" style="font-size: 0.75rem; color: var(--text-muted); text-align: center;">
+                                💡 Arahkan kursor ke kartu untuk melihat lokasi
+                            </div>
+                            <div id="hasil-list"></div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="col-lg-9 col-md-8">
+                    <div class="map-container">
+                        <div id="map"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+    
+    <section id="profil" class="py-5 text-center">
+        <div class="container">
+            <h2 class="fw-bold mb-4" style="color: #0f172a;">Profil Pengembang</h2>
+            <div class="profile-card">
+                <img src="profil.jpg" alt="Jonathan Prawira Lubis" class="profile-img">
+                <p class="profile-name">Jonathan Prawira Lubis</p>
+                <p class="profile-meta">Teknologi Rekayasa Perangkat Lunak (TRPL)<br>Politeknik Negeri Medan</p>
+                <p class="profile-desc">Proyek ini dikembangkan menggunakan HTML, CSS, JavaScript murni, Supabase (PostgreSQL + PostGIS), dan pustaka <em>Leaflet.js</em> untuk visualisasi peta interaktif berbasis Web GIS.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer class="text-center">
+        <div class="container">
+            <p class="mb-0">© 2026 <strong>Jonathan Prawira Lubis</strong> · BengkelLocator · Politeknik Negeri Medan</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        // ==========================================
+        // 1. INISIALISASI PETA, LEGENDA & ICON
+        // ==========================================
+        let userLocation = null;
+        let userMarker = null;
+        let routingControl = null;
+        let areaRadius = null;
+        
+        // Objek untuk menyimpan referensi semua marker di peta
+        let markersMap = {};
+        let selectedBengkelKey = null;
+
+        const map = L.map('map').setView([3.5952, 98.6722], 13);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Icon Default (Biru)
+        const shopIcon = L.divIcon({
+            html: `<div style="width:16px;height:16px;background:#2563eb;border-radius:50%;border:3px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>`,
+            className: '', iconSize: [16, 16], iconAnchor: [8, 8]
+        });
+
+        // Icon Sorotan/Highlight (Oranye Besar) saat di-Hover
+        const highlightIcon = L.divIcon({
+            html: `<div style="width:22px;height:22px;background:#F4AE52;border-radius:50%;border:3px solid white;box-shadow:0 0 15px rgba(244,174,82,0.9);"></div>`,
+            className: '', iconSize: [22, 22], iconAnchor: [11, 11]
+        });
+
+        const userIcon = L.divIcon({
+            html: `<div style="width:16px;height:16px;background:#ef4444;border-radius:50%;border:3px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>`,
+            className: '', iconSize: [16, 16], iconAnchor: [8, 8]
+        });
+
+        const legend = L.control({ position: 'bottomright' });
+        legend.onAdd = function (map) {
+            const div = L.DomUtil.create('div', 'info legend');
+            div.innerHTML = `
+                <div style="background:white; padding:14px 16px; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,0.1); border:1px solid #e2e8f0; font-family:'Inter',sans-serif;">
+                    <div style="font-weight:700; font-size:10.5px; letter-spacing:1.5px; text-transform:uppercase; color:#F4AE52; margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid #f1f5f9;">Legenda Peta</div>
+                    <div style="display:flex; align-items:center; margin-bottom:7px;">
+                        <div style="width:12px; height:12px; background:#ef4444; border-radius:50%; border:2px solid white; box-shadow:0 1px 4px rgba(0,0,0,0.25); margin-right:9px; flex-shrink:0;"></div>
+                        <span style="font-size:12px; color:#475569;">Lokasi Anda</span>
+                    </div>
+                    <div style="display:flex; align-items:center; margin-bottom:7px;">
+                        <div style="width:12px; height:12px; background:#2563eb; border-radius:50%; border:2px solid white; box-shadow:0 1px 4px rgba(0,0,0,0.25); margin-right:9px; flex-shrink:0;"></div>
+                        <span style="font-size:12px; color:#475569;">Lokasi Bengkel</span>
+                    </div>
+                    <div style="display:flex; align-items:center;">
+                        <div style="width:18px; height:4px; background:#2563eb; margin-right:9px; border-radius:2px; opacity:0.8;"></div>
+                        <span style="font-size:12px; color:#475569;">Jalur Rute</span>
+                    </div>
+                </div>
+            `;
+            return div;
+        };
+        legend.addTo(map);
+
+        // ==========================================
+        // 2. FUNGSI NAVIGASI
+        // ==========================================
+        function aksesAdmin() {
+            let password = prompt("Masukkan Password untuk mengakses Panel Admin:");
+            if (password === "admin123") { window.location.href = "admin.html"; } 
+            else if (password !== null) { alert("Akses Ditolak! Password salah."); }
+        }
+
+        function dapatkanLokasi() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    userLocation = L.latLng(position.coords.latitude, position.coords.longitude);
+                    if (userMarker) map.removeLayer(userMarker);
+                    userMarker = L.marker(userLocation, { icon: userIcon })
+                        .addTo(map).bindPopup(`<div class="popup-inner"><h3>📍 Posisi Anda</h3></div>`).openPopup();
+                    map.flyTo(userLocation, 15, { duration: 1.5 });
+                    
+                    const boxTeks = document.getElementById('lokasi-teks');
+                    if(boxTeks) boxTeks.value = `${position.coords.latitude.toFixed(5)}, ${position.coords.longitude.toFixed(5)}`;
+
+                }, function() { alert("Gagal mendapat lokasi. Pastikan GPS aktif."); });
+            } else { alert("Browser Anda tidak mendukung deteksi lokasi."); }
+        }
+
+        function ruteKeBengkel(destLat, destLng) {
+            if (!userLocation) { alert("Klik tombol 'Dapatkan Lokasi Saya' terlebih dahulu."); return; }
+            if (routingControl) map.removeControl(routingControl);
+            routingControl = L.Routing.control({
+                waypoints: [userLocation, L.latLng(destLat, destLng)],
+                routeWhileDragging: false, addWaypoints: false,
+                lineOptions: { styles: [{ color: '#2563eb', weight: 5, opacity: 0.8 }] },
+                createMarker: () => null
+            }).addTo(map);
+        }
+
+        // ==========================================
+        // 3. INTEGRASI SUPABASE CLOUD & RENDER MARKER
+        // ==========================================
+        const SUPABASE_URL = 'https://jvbiipxskangkrhlcpol.supabase.co'; 
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2YmlpcHhza2FuZ2tyaGxjcG9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5ODEzNzksImV4cCI6MjA5MzU1NzM3OX0.Sr7hMUGHR7YhqMe10BhZaOyqEf2nOHY4rHTRQ5zyK4Y';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        async function muatDataBengkel() {
+            try {
+                const { data, error } = await supabaseClient.from('data_bengkel').select('*');
+                if (error) throw error;
+                if (data) {
+                    data.forEach(b => {
+                        if (b.latitude && b.longitude) {
+                            const telp = (b.telepon && b.telepon !== '-') ? b.telepon : 'Tidak tersedia';
+                            const imgHtml = b.foto_url ? `<img src="${b.foto_url}" class="popup-img" alt="Foto ${b.nama}">` : '';
+                            const popup = `
+                                <div class="popup-inner">
+                                    ${imgHtml}
+                                    <div class="popup-body">
+                                        <h3>${b.nama}</h3>
+                                        <span class="badge-rating">⭐ ${b.rating}</span>
+                                        <p>📍 ${b.alamat}</p>
+                                        <p>📞 ${telp}</p>
+                                        <button class="btn-rute" onclick="ruteKeBengkel(${b.latitude}, ${b.longitude})">
+                                            🛣️ Rute ke Sini
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            // Buat marker dan simpan ke dalam memori JavaScript (markersMap)
+                            const key = b.nama; 
+                            const marker = L.marker([b.latitude, b.longitude], { icon: shopIcon }).addTo(map).bindPopup(popup);
+                            markersMap[key] = marker;
+                        }
+                    });
+                }
+            } catch (err) { console.error("Gagal sinkronisasi data Supabase:", err.message); }
+        }
+
+        // ==========================================
+        // 4. PENCARIAN RADIUS & INTERAKSI HOVER
+        // ==========================================
+        async function cariBengkelTerdekat() {
+            if (!userLocation) {
+                alert("Klik 'Dapatkan Lokasi Saya' terlebih dahulu agar sistem tahu titik pusatmu!");
+                return;
+            }
+            
+            const radiusInput = document.getElementById('input-radius').value;
+            const radiusValue = parseInt(radiusInput) || 3000; 
+            
+            const blokTips = document.getElementById('blok-tips');
+            const blokHasil = document.getElementById('blok-hasil');
+            const summaryTeks = document.getElementById('hasil-summary');
+            const listContainer = document.getElementById('hasil-list');
+        
+            try {
+                if(blokTips) blokTips.style.display = 'none';
+                blokHasil.style.display = "flex";
+                
+                summaryTeks.innerHTML = "⏳ Sedang mencari data...";
+                summaryTeks.className = "alert alert-warning py-2 px-3 mb-2 flex-shrink-0";
+                listContainer.innerHTML = ""; 
+
+                const { data, error } = await supabaseClient.rpc('bengkel_dalam_radius', {
+                    user_lon: userLocation.lng,
+                    user_lat: userLocation.lat,
+                    radius_meter: radiusValue 
+                });
+            
+                if (error) throw error;
+            
+                if (data) {
+                    if (areaRadius) map.removeLayer(areaRadius);
+            
+                    areaRadius = L.circle([userLocation.lat, userLocation.lng], {
+                        color: 'red', fillColor: '#f03', fillOpacity: 0.15, radius: radiusValue 
+                    }).addTo(map);
+            
+                    map.fitBounds(areaRadius.getBounds());
+
+                    if(data.length > 0) {
+                        summaryTeks.innerHTML = `✅ Ditemukan <strong>${data.length} bengkel</strong> dalam radius ${radiusValue} m.`;
+                        summaryTeks.className = "alert alert-success py-2 px-3 mb-2 flex-shrink-0";
+                        
+                        data.forEach((b, index) => {
+                            const jarakKm = (b.jarak_meter / 1000).toFixed(2);
+                            const key = b.nama_bengkel;
+                            const targetMarker = markersMap[key]; // Ambil marker dari memori
+                            
+                            const card = document.createElement('div');
+                            card.className = 'bengkel-card';
+                            
+                            card.innerHTML = `
+                                <h6>${index + 1}. ${b.nama_bengkel}</h6>
+                                <p>📍 ${b.alamat_bengkel}</p>
+                                <span class="distance-badge">🛣️ Berjarak ${jarakKm} km</span>
+                            `;
+                            
+                            // LOGIKA INTERAKSI UX: Hover & Klik
+                            
+                            // Saat Mouse Masuk (Hover) -> Buka Popup dan ubah Icon
+                            card.onmouseenter = () => {
+                                if (targetMarker && selectedBengkelKey !== key) {
+                                    targetMarker.setIcon(highlightIcon);
+                                    targetMarker.openPopup();
+                                }
+                            };
+
+                            // Saat Mouse Keluar -> Tutup Popup dan kembalikan Icon (Kecuali jika sedang di-klik)
+                            card.onmouseleave = () => {
+                                if (targetMarker && selectedBengkelKey !== key) {
+                                    targetMarker.setIcon(shopIcon);
+                                    targetMarker.closePopup();
+                                }
+                            };
+                            
+                            // Saat Kartu Diklik -> Fokuskan Peta, Gambar Rute, dan Sorot Kartu
+                            card.onclick = () => {
+                                selectedBengkelKey = key;
+                                
+                                // Kembalikan semua icon dan style kartu ke normal
+                                Object.values(markersMap).forEach(m => m.setIcon(shopIcon));
+                                document.querySelectorAll('.bengkel-card').forEach(c => c.classList.remove('active'));
+                                
+                                // Sorot yang dipilih
+                                card.classList.add('active');
+                                if (targetMarker) {
+                                    targetMarker.setIcon(highlightIcon);
+                                    targetMarker.openPopup();
+                                    map.flyTo([b.latitude, b.longitude], 16, { duration: 1.5 });
+                                }
+                                
+                                ruteKeBengkel(b.latitude, b.longitude);
+                            };
+                            
+                            listContainer.appendChild(card);
+                        });
+                    } else {
+                        summaryTeks.innerHTML = `❌ Tidak ada bengkel dalam radius ${radiusValue} m.`;
+                        summaryTeks.className = "alert alert-danger py-2 px-3 mb-2 flex-shrink-0";
+                    }
+                }
+            } catch (spatialErr) {
+                console.error("Gagal mengeksekusi query PostGIS:", spatialErr.message);
+                summaryTeks.innerHTML = "⚠️ Terjadi kesalahan pada sistem backend.";
+                summaryTeks.className = "alert alert-danger py-2 px-3 mb-2 flex-shrink-0";
+            }
+        }        
+
+        // Animasi Hero
+        document.addEventListener('DOMContentLoaded', () => {
+            const heroSection = document.getElementById('beranda');
+            const mouseGradient = document.getElementById('mouse-gradient');
+            document.querySelectorAll('.word-animate').forEach(word => {
+                setTimeout(() => { word.style.animation = 'word-appear 0.8s ease-out forwards'; }, parseInt(word.getAttribute('data-delay')) || 0);
+            });
+            if (heroSection && mouseGradient) {
+                heroSection.addEventListener('mousemove', (e) => { const rect = heroSection.getBoundingClientRect(); mouseGradient.style.left = `${e.clientX - rect.left}px`; mouseGradient.style.top = `${e.clientY - rect.top}px`; mouseGradient.style.opacity = '1'; });
+                heroSection.addEventListener('mouseleave', () => { mouseGradient.style.opacity = '0'; });
+                heroSection.addEventListener('click', (e) => { const rect = heroSection.getBoundingClientRect(); const ripple = document.createElement('div'); ripple.className = 'ripple-effect'; ripple.style.left = `${e.clientX - rect.left}px`; ripple.style.top = `${e.clientY - rect.top}px`; heroSection.appendChild(ripple); setTimeout(() => ripple.remove(), 1000); });
+            }
+        });
+
+        muatDataBengkel();
+    </script>
+</body>
+</html>
